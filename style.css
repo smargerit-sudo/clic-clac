@@ -70,6 +70,7 @@ legend{padding:0 0 .5rem;font-weight:700}
 #points small{font:500 1rem Roboto,"Segoe UI",system-ui,sans-serif}
 figure{margin:0;padding:.6rem .6rem .9rem;background:#fff;box-shadow:0 3px 0 rgba(23,19,14,.35)}
 figure img{display:block;width:100%;max-height:40dvh;object-fit:contain;background:var(--encre);min-height:8rem}
+#attente{display:grid;place-content:center;min-height:12rem;padding:1rem;background:var(--encre);color:var(--papier);text-align:center}
 figcaption{padding:.7rem .25rem 0;font-weight:700;line-height:1.25}
 #gagnants{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));gap:.45rem}
 #gagnants button{min-height:3rem;padding:.2rem .3rem;font-size:1.15rem;line-height:1;overflow-wrap:break-word}

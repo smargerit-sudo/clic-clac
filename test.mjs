@@ -106,6 +106,37 @@ async function deuxTelephones() {
 
 }
 
+// Wi-Fi lent : une photo qui met plus de 12 s à passer ne coupe pas la liaison et finit par arriver.
+async function wifiLent() {
+  const cam = await telephone('fixe lent'), jeu = await telephone('joueurs lent');
+  await cam.addInitScript(() => {
+    const envoi = RTCDataChannel.prototype.send;
+    let libre = 0;
+    RTCDataChannel.prototype.send = function (d) {
+      libre = Math.max(libre, performance.now()) + d.byteLength / 60; // 60 Ko/s, dans l'ordre
+      setTimeout(() => { try { envoi.call(this, d); } catch {} }, libre - performance.now());
+    };
+  });
+  await cam.goto(url);
+  await cam.click('#roleCam');
+  await cam.waitForFunction(() => document.querySelector('#etatCam').textContent.startsWith('Visez'));
+  await cam.evaluate(() => { const d = declencher; let n = 0; declencher = async () => new Blob([await d(), new Uint8Array(n++ ? 0 : 1e6)]); });
+  await jeu.goto(`${url}#tel=${await cam.evaluate(() => S.monId)}`);
+  await jeu.click('#rejoindre');
+  await jeu.fill('#prenom', 'Awa, Lina');
+  await jeu.click('#ajout button');
+  await jeu.click('#temps button:first-child');
+  await jeu.click('#valider');
+  await jeu.click('#lancer:enabled');
+  await jeu.waitForFunction(() => S.tours.filter(t => t.fait).length === 1);
+  await jeu.click('#arreter');
+  await jeu.waitForSelector('#attente:not([hidden])');
+  await jeu.photo('13-photo-en-route');
+  await jeu.evaluate(() => { window.coupures = 0; const c = couper; couper = () => { coupures++; c(); }; });
+  await jeu.waitForFunction(() => document.querySelector('#tirage').naturalWidth > 100);
+  assert.equal(await jeu.evaluate(() => coupures), 0, 'la liaison tient pendant une photo lente');
+}
+
 // Secours, consignes et ordinateur : indépendant de la partie à deux téléphones.
 async function unTelephone() {
   const solo = await telephone('solo');
@@ -122,6 +153,20 @@ async function unTelephone() {
   await solo.click('#arreter');
   await solo.waitForFunction(() => document.querySelector('#tirage').naturalWidth > 100);
   assert.equal(await solo.textContent('#pointsNumero'), 'Photo 1 sur 1');
+
+  // Caméra figée avant chaque photo : elle est relancée, et les photos sont toutes différentes.
+  await solo.click('#suivante');
+  await solo.click('#encore');
+  await solo.evaluate(() => { const d = decompter; decompter = (...a) => { video.pause(); return d(...a); }; });
+  await solo.click('#lancer');
+  await solo.waitForFunction(() => S.tours.filter(t => t.fait).length === 3);
+  await solo.click('#arreter');
+  await solo.waitForSelector('#points:not([hidden])');
+  const [prises, uniques] = await solo.evaluate(async () => {
+    const l = await Promise.all((await cles()).map(async c => new Uint8Array(await crypto.subtle.digest('SHA-1', await (await photo(c)).arrayBuffer())).join()));
+    return [l.length, new Set(l).size];
+  });
+  assert.ok(prises >= 4 && uniques === prises, `caméra figée : ${uniques} images différentes sur ${prises}`);
 
   // Tirage : aucune répétition avant d'avoir tout vu ; consignes toutes affichables sans être coupées.
   assert.equal(await solo.evaluate(() => { const v = []; for (let i = 0; i < 10; i++) tirer(v, 5); return new Set(v).size; }), 50);
@@ -141,7 +186,7 @@ async function unTelephone() {
 }
 
 try {
-  await Promise.all([deuxTelephones(), unTelephone()]);
+  await Promise.all([deuxTelephones(), unTelephone(), wifiLent()]);
   assert.deepEqual(erreurs, []);
-  console.log('OK : partie à deux téléphones, reprise, coupure, un seul téléphone, tirage');
+  console.log('OK : partie à deux téléphones, reprise, coupure, Wi-Fi lent, un seul téléphone, caméra figée, tirage');
 } finally { await nav.close(); serveur?.close(); }

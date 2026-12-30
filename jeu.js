@@ -116,7 +116,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden || !S.actif) return;
   veille();
   audio?.resume();
-  if (flux && flux.getVideoTracks()[0].readyState !== 'live') camera();
+  if (document.body.classList.contains('camera')) reveiller().catch(() => {});
 });
 
 function decompter(secs, afficher) {
@@ -156,8 +156,19 @@ async function camera(sens = face) {
     return false;
   }
 }
+// Une caméra « allumée » peut rester figée (écran éteint, autre appli) : seule une nouvelle image prouve qu'elle filme.
+const imageNeuve = () => new Promise(ok => {
+  if (!video.requestVideoFrameCallback) return ok(true);
+  video.requestVideoFrameCallback(() => ok(true));
+  setTimeout(ok, 1500, false);
+});
+let reveil = null;
+const reveiller = () => reveil ??= (async () => {
+  if (flux?.getVideoTracks()[0].readyState === 'live' && !video.paused && await imageNeuve()) return;
+  if (!await camera() || !await imageNeuve()) throw new Error('caméra');
+})().finally(() => { reveil = null; });
 async function declencher() {
-  if (flux?.getVideoTracks()[0].readyState !== 'live' && !await camera()) throw new Error('caméra');
+  await reveiller();
   const c = document.createElement('canvas');
   c.width = video.videoWidth;
   c.height = video.videoHeight;
@@ -192,10 +203,13 @@ function etat(oui) {
 function couper() {
   const ancien = lien;
   lien = null;
+  demandee = null;
   ancien?.close();
   etat(false);
 }
 function brancher(c) {
+  // Chaque morceau reçu compte : une photo lente à arriver ne doit pas passer pour une coupure.
+  c.on('open', () => c.dataChannel.addEventListener('message', () => { if (c === lien) entendu = Date.now(); }));
   c.on('data', m => {
     if (c !== lien || !m) return;
     entendu = Date.now();
@@ -223,7 +237,7 @@ function entretenir() {
   if (pair.disconnected) { try { pair.reconnect(); } catch {} }
   if (lien && Date.now() - Math.max(entendu, essai) > 12000) couper();
   if (S.role === 'cam') return;
-  if (lien) return envoyer({ t: 'ping' });
+  if (lien) { rapatrier(); return envoyer({ t: 'ping' }); }
   if (!pair.open) return;
   essai = Date.now();
   lien = pair.connect(S.camId, { reliable: true });
@@ -235,20 +249,41 @@ addEventListener('pagehide', () => lien?.close());
 let passage = 0;
 async function recevoirCam(m) {
   if (m.t === 'ping') return envoyer({ t: 'pong' });
-  if (m.t !== 'tour' || !/^[\w-]{1,40}$/.test(m.cle)) return;
+  if (!/^[\w-]{1,40}$/.test(m.cle)) return;
+  if (m.t === 'demande') return envoyer({ t: 'photo', cle: m.cle, image: await (await photo(m.cle))?.arrayBuffer() ?? null });
+  if (m.t !== 'tour') return;
   const moi = ++passage;
   $('camTexte').textContent = String(m.texte);
+  reveiller().catch(() => {}); // laisse le compte à rebours pour relancer une caméra figée
   await decompter(Math.min(60, Number(m.secs) || 10), n => { if (moi === passage) $('camCompte').textContent = n || ''; });
   if (moi !== passage) return;
   try {
-    const image = await declencher();
-    await garder(m.cle, image);
-    envoyer({ t: 'photo', cle: m.cle, image: await image.arrayBuffer() });
+    await garder(m.cle, await declencher());
+    envoyer({ t: 'prise', cle: m.cle });
   } catch { envoyer({ t: 'rate', cle: m.cle }); }
 }
 async function recevoirJeu(m) {
-  if (m.t === 'photo') await garder(m.cle, new Blob([m.image], { type: 'image/jpeg' }));
-  if (m.t === 'photo' || m.t === 'rate') attentes.get(m.cle)?.(m.t === 'photo');
+  if (m.t === 'prise' || m.t === 'rate') return attentes.get(m.cle)?.(m.t === 'prise');
+  if (m.t !== 'photo') return;
+  const t = S.tours.find(x => x.cle === m.cle);
+  if (m.image) await garder(m.cle, new Blob([m.image], { type: 'image/jpeg' }));
+  else if (t) { t.perdue = true; sauve(); }
+  demandee = null;
+  if (S.phase === 'points') tirage();
+  if (S.phase === 'fin') album($('albumFin'), S.partie);
+  rapatrier();
+}
+// L'appareil garde chaque photo ; ce téléphone les lui redemande une à une, hors série, jusqu'à les avoir toutes.
+let demandee = null;
+async function manquantes() {
+  const ici = await cles();
+  return S.role === 'solo' ? [] : S.tours.filter(t => t.fait && !t.perdue && !ici.includes(t.cle));
+}
+async function rapatrier() {
+  const [t] = await manquantes();
+  if (!t || enSerie || demandee || !relie) return;
+  demandee = t.cle;
+  envoyer({ t: 'demande', cle: t.cle });
 }
 const arrivee = (cle, secs) => new Promise(ok => { attentes.set(cle, ok); setTimeout(ok, secs * 1000 + 15000, false); });
 
@@ -355,6 +390,7 @@ function pret() {
   $('lancer').textContent = reste ? 'Reprendre la série' : 'Lancer la série';
   $('lancer').disabled = !solo && !relie;
   document.querySelector('#pret .retourner').hidden = !solo;
+  if (solo) reveiller().catch(() => {});
 }
 
 let enSerie = false, stop = false;
@@ -379,6 +415,7 @@ async function serie() {
     $('consigne').children[1].textContent = precision;
     $('compte').textContent = '';
     ajuster();
+    if (S.role === 'solo') reveiller().catch(() => {});
     await parler(texte + '. ' + precision);
     const photoArrivee = S.role === 'solo' ? null : arrivee(t.cle, secs);
     envoyer({ t: 'tour', cle: t.cle, texte, secs });
@@ -399,10 +436,13 @@ async function serie() {
   enSerie = false;
   if (echec) {
     aller('pret');
-    return avis("La photo n'est pas arrivée. Vérifiez le téléphone qui prend les photos, puis reprenez la série.");
+    return avis(S.role === 'solo'
+      ? "La caméra s'est bloquée. Fermez les autres applications qui l'utilisent, puis reprenez la série."
+      : "La photo n'a pas été prise. Vérifiez le téléphone qui prend les photos, puis reprenez la série.");
   }
   S.tours = S.tours.filter(t => t.fait);
   aller('points');
+  if (S.role !== 'solo') rapatrier();
 }
 
 let urls = [];
@@ -429,10 +469,18 @@ async function points() {
   $('suivante').onclick = () => { t.compte = true; aller('points'); };
   $('precedente').hidden = i === 0;
   $('precedente').onclick = () => { S.tours[i - 1].compte = false; aller('points'); };
-  const image = await photo(t.cle);
+  $('tirage').alt = 'Photo : ' + texte;
+  tirage();
+}
+async function tirage() {
+  const t = S.tours.find(x => !x.compte);
+  const image = t && await photo(t.cle);
+  if (!t || S.phase !== 'points' || t !== S.tours.find(x => !x.compte)) return; // on a changé de photo entre-temps
   oublier();
-  $('tirage').src = image ? adresse(image) : '';
-  $('tirage').alt = image ? 'Photo : ' + texte : 'Photo introuvable';
+  $('tirage').hidden = !image;
+  if (image) $('tirage').src = adresse(image); else $('tirage').removeAttribute('src');
+  $('attente').hidden = !!image;
+  $('attente').textContent = S.role === 'solo' || t.perdue ? 'Photo introuvable.' : "La photo arrive de l'autre téléphone. Gardez-le allumé, sur la page du jeu.";
 }
 
 function bilan() {
@@ -507,7 +555,11 @@ async function album(boite, debut) {
     }
     avis('Photos envoyées dans les téléchargements. Si Chrome le demande, autorisez plusieurs fichiers.');
   }));
-  boite.replaceChildren(grille, actions);
+  const reste = boite === $('albumFin') ? (await manquantes()).length : 0;
+  const note = document.createElement('p');
+  note.setAttribute('role', 'status');
+  if (reste) note.textContent = `Encore ${reste} photo${reste > 1 ? 's' : ''} à recevoir : gardez l'autre téléphone allumé, sur la page du jeu.`;
+  boite.replaceChildren(note, grille, actions);
 }
 
 /* ---------- Boutons ---------- */
