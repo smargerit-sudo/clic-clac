@@ -26,7 +26,7 @@ async function telephone(nom, viewport = { width: 390, height: 780 }) {
   // Dictée factice : une phrase par écoute, comme Chrome.
   await p.addInitScript(() => {
     speechSynthesis.speak = u => setTimeout(() => u.onend(), 300);
-    const phrases = ['Awa Steph Moussa', 'Jean-Christophe et Fatou', 'Awa Ibrahima Léa Omar Khady Paul Nico Marième Cheikh Sophie Lamine'];
+    const phrases = ['Awa Lina Moussa', 'Jean-Christophe et Fatou', 'Awa Ibrahima Léa Omar Khady Paul Nico Marième Cheikh Sophie Lamine'];
     window.SpeechRecognition = window.webkitSpeechRecognition = class {
       start() { setTimeout(() => { const t = phrases.shift(); if (t) this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] }); this.onend(); }, 50); }
       stop() {}
@@ -86,11 +86,11 @@ async function deuxTelephones() {
     await jeu.click('#suivante');
   }
   await jeu.waitForSelector('#encore');
-  assert.deepEqual(await jeu.$$eval('#classement li', l => l.slice(0, 4).map(x => [...x.children].map(s => s.textContent).join(' '))), ['1 Steph 5', '2 Awa 2', '3 Moussa 0', '3 Jean-Christophe 0']);
+  assert.deepEqual(await jeu.$$eval('#classement li', l => l.slice(0, 4).map(x => [...x.children].map(s => s.textContent).join(' '))), ['1 Lina 5', '2 Awa 2', '3 Moussa 0', '3 Jean-Christophe 0']);
   await jeu.photo('7b-joueurs-recap');
   await jeu.click('#terminer');
   await jeu.waitForFunction(() => document.querySelectorAll('#albumFin img').length === 5);
-  assert.equal(await jeu.textContent('#champion strong'), 'Steph');
+  assert.equal(await jeu.textContent('#champion strong'), 'Lina');
   await jeu.photo('8-joueurs-fin');
   const [fichier] = await Promise.all([jeu.waitForEvent('download'), jeu.click('text=Enregistrer sur ce téléphone')]);
   assert.match(fichier.suggestedFilename(), /^clic-clac-.*-01\.jpg$/);

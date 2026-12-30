@@ -10,7 +10,7 @@ try { Object.assign(S, JSON.parse(localStorage.getItem('clic-clac'))); } catch {
 const sauve = () => { try { localStorage.setItem('clic-clac', JSON.stringify(S)); } catch {} };
 
 const lire = i => {
-  const [, secs, texte, precision = ''] = CONSIGNES[i].match(/^(?:(\d+)#)?([^|]+)\|?(.*)$/);
+  const [, secs, texte, precision = ''] = CONSIGNES[i].replace(/ (?=[:?!])/g, '\u00a0').match(/^(?:(\d+)#)?([^|]+)\|?(.*)$/);
   const podium = S.joueurs.length < 8 ? 'Une seule personne marque.' : 'Les trois meilleurs marquent.';
   return { secs: Number(secs) || S.secs, texte, precision: precision.replace('{podium}', podium) };
 };
@@ -457,7 +457,7 @@ function bilan() {
 
 function sacrer(premiers) {
   const titre = premiers.length > 1 ? 'Égalité au sommet' : 'Le titre de champion revient à';
-  const noms = premiers.map(j => j.nom).join(' et ');
+  const noms = new Intl.ListFormat('fr').format(premiers.map(j => j.nom));
   const [p, strong, span] = $('champion').children;
   p.textContent = titre;
   strong.textContent = noms;

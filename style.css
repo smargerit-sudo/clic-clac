@@ -21,6 +21,8 @@ button:active:not(:disabled){transform:translateY(2px)}
 #accueil{justify-content:center}
 .oeil{width:min(46vw,13rem)}
 #accueil .actions{margin-top:.75rem}
+.libre{font-size:1rem}
+.libre a{display:inline-block;padding:.5rem 0;color:inherit;text-underline-offset:.2em}
 
 #video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:var(--encre);display:none}
 .camera #video{display:block}
