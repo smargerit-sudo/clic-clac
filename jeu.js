@@ -138,6 +138,8 @@ function decompter(secs, afficher) {
 }
 
 /* ---------- Caméra ---------- */
+// Dernières secondes : plus rien devant l'image, sauf un petit chiffre, jusqu'à la photo.
+const viser = oui => document.body.classList.toggle('vise', oui);
 let flux, face;
 async function camera(sens = face) {
   face = sens;
@@ -255,12 +257,13 @@ async function recevoirCam(m) {
   const moi = ++passage;
   $('camTexte').textContent = String(m.texte);
   reveiller().catch(() => {}); // laisse le compte à rebours pour relancer une caméra figée
-  await decompter(Math.min(60, Number(m.secs) || 10), n => { if (moi === passage) $('camCompte').textContent = n || ''; });
+  await decompter(Math.min(60, Number(m.secs) || 10), n => { if (moi === passage) { $('camCompte').textContent = n || ''; viser(n <= 3); } });
   if (moi !== passage) return;
   try {
     await garder(m.cle, await declencher());
     envoyer({ t: 'prise', cle: m.cle });
   } catch { envoyer({ t: 'rate', cle: m.cle }); }
+  if (moi === passage) viser(false);
 }
 async function recevoirJeu(m) {
   if (m.t === 'prise' || m.t === 'rate') return attentes.get(m.cle)?.(m.t === 'prise');
@@ -419,7 +422,7 @@ async function serie() {
     await parler(texte + '. ' + precision);
     const photoArrivee = S.role === 'solo' ? null : arrivee(t.cle, secs);
     envoyer({ t: 'tour', cle: t.cle, texte, secs });
-    await decompter(secs, n => { $('compte').textContent = n || ''; $('jeu').classList.toggle('vite', n > 0 && n <= 3); });
+    await decompter(secs, n => { $('compte').textContent = n || ''; viser(n <= 3); $('jeu').classList.toggle('vite', n > 0 && n <= 3); });
     if (S.role === 'solo') {
       try { await garder(t.cle, await declencher()); } catch { echec = true; }
     } else {
@@ -427,6 +430,7 @@ async function serie() {
       echec = !await photoArrivee;
       attentes.delete(t.cle);
     }
+    viser(false);
     if (echec) break;
     t.fait = true;
     sauve();

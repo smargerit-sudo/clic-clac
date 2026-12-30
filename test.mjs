@@ -69,6 +69,8 @@ async function deuxTelephones() {
   await jeu.photo('4-joueurs-pret');
   await serie(jeu, '5-joueurs-consigne');
   await cam.photo('6-fixe-compte');
+  await cam.waitForFunction(() => document.querySelector('#camCompte').textContent === '2');
+  await cam.photo('6b-fixe-visee');
 
   // Rechargement en pleine série : la partie reprend où elle en était.
   await jeu.waitForFunction(() => S.tours.filter(t => t.fait).length === 2);
@@ -149,8 +151,12 @@ async function unTelephone() {
   await solo.click('#temps button:first-child');
   await solo.click('#valider');
   await solo.photo('10-solo-pret');
+  await solo.evaluate(() => S.vus.push(10)); // évite la consigne à 3 s, trop courte pour toucher « Arrêter »
   await serie(solo, '11-solo-consigne');
   await solo.click('#arreter');
+  await solo.waitForFunction(() => document.querySelector('#compte').textContent === '2');
+  assert.deepEqual(await solo.evaluate(() => ['numero', 'cadre', 'arreter', 'compte'].map(i => getComputedStyle($(i)).visibility)), ['hidden', 'hidden', 'hidden', 'visible']);
+  await solo.photo('11b-solo-visee');
   await solo.waitForFunction(() => document.querySelector('#tirage').naturalWidth > 100);
   assert.equal(await solo.textContent('#pointsNumero'), 'Photo 1 sur 1');
 
