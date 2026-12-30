@@ -1,0 +1,104 @@
+:root{--jaune:#ffd21f;--encre:#17130e;--rouge:#d92a17;--papier:#fff9e8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--jaune);color:var(--encre);-webkit-text-size-adjust:100%}
+body{margin:0;font:500 1.125rem/1.4 Roboto,"Segoe UI",system-ui,sans-serif}
+h1,h2,.compte,#consigne,#classement,#numero,#pointsNumero,button{font-family:"Roboto Condensed","sans-serif-condensed","Arial Narrow",Impact,sans-serif;font-weight:800}
+h1,h2,p{margin:0;text-wrap:balance}
+h1{font-size:clamp(4rem,24vw,8rem);line-height:.85;letter-spacing:-.03em}
+h2{font-size:2.25rem;line-height:1.05}
+section{min-height:100dvh;max-width:40rem;margin:auto;display:flex;flex-direction:column;gap:1.25rem;padding:max(1.5rem,env(safe-area-inset-top)) 1.25rem max(1.5rem,env(safe-area-inset-bottom))}
+button{min-height:3.5rem;padding:.6rem 1.25rem;border:3px solid var(--encre);border-radius:.75rem;background:var(--encre);color:var(--papier);font-size:1.35rem;line-height:1.15;cursor:pointer}
+button.leger{background:transparent;color:var(--encre);font-size:1.125rem;min-height:3rem}
+button.danger{border-color:var(--rouge);color:#a01c0d}
+button:disabled{opacity:.45;cursor:default}
+button:active:not(:disabled){transform:translateY(2px)}
+:focus-visible{outline:4px solid #1c58d9;outline-offset:3px}
+.actions{display:grid;gap:.75rem}
+.fixe{position:sticky;bottom:0;margin-top:auto;padding:.75rem 0 max(.75rem,env(safe-area-inset-bottom));background:var(--jaune)}
+.cache{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+
+#accueil{justify-content:center}
+.oeil{width:min(46vw,13rem)}
+#accueil .actions{margin-top:.75rem}
+
+#video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:var(--encre);display:none}
+.camera #video{display:block}
+#video.miroir{transform:scaleX(-1)}
+.camera .surVideo{position:relative;max-width:none}
+.surVideo .carte{margin:auto;width:min(100%,24rem);max-height:100%;display:grid;gap:.9rem;padding:1.5rem;border-radius:1rem;background:var(--jaune);text-align:center}
+#qr{background:#fff;border-radius:.5rem;padding:.75rem}
+#qr svg{display:block;width:100%;height:auto;max-height:50dvh}
+.barre{margin-top:auto;display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center}
+.barre button,.camera #arreter{background:var(--jaune)}
+.compte{font-size:min(50vw,38dvh);line-height:.8;text-align:center;font-variant-numeric:tabular-nums}
+.camera .compte{color:#fff;-webkit-text-stroke:.03em var(--encre);paint-order:stroke fill}
+.bandeau{align-self:center;padding:.6rem 1rem;border-radius:.75rem;background:var(--jaune);font-weight:700;text-align:center}
+
+#ajout{display:flex;gap:.6rem}
+#prenom{flex:1;min-width:0;min-height:3.5rem;padding:0 1rem;border:3px solid var(--encre);border-radius:.75rem;background:var(--papier);color:var(--encre);font:inherit;font-size:1.25rem}
+#prenom::placeholder{color:#6b6250}
+#liste{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.6rem}
+#liste button{min-height:3rem;background:var(--papier);color:var(--encre)}
+fieldset{border:0;margin:0;padding:0}
+legend{padding:0 0 .5rem;font-weight:700}
+#temps{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+#temps button{padding:.3rem;white-space:nowrap}
+#temps button,#gagnants button{background:transparent;color:var(--encre)}
+#temps button[aria-pressed=true],#gagnants button[aria-pressed=true]{background:var(--encre);color:var(--papier)}
+#dicter[aria-pressed=true]{background:var(--rouge);border-color:var(--rouge);color:#fff}
+#liste button{padding:.3rem .8rem;font-size:1.15rem}
+
+#jeu{height:100dvh;max-width:none;text-align:center}
+#jeu.vite{background:var(--rouge);color:#fff}
+.camera #jeu.vite{background:none}
+#jeu.vite #arreter{visibility:hidden}
+#numero{font-size:1.25rem}
+#cadre{flex:1;min-height:0;display:grid;align-content:center;overflow:hidden}
+#consigne{line-height:1;letter-spacing:-.01em}
+#consigne strong{display:block;font-weight:800;text-wrap:balance}
+#consigne span{display:block;margin-top:.5em;font:500 max(1.1rem,.42em)/1.25 Roboto,"Segoe UI",system-ui,sans-serif;letter-spacing:0}
+.camera #cadre{flex:0 1 auto;max-height:40%;padding:.75rem 1rem;border-radius:1rem;background:var(--jaune);color:var(--encre)}
+.camera #numero{color:#fff}
+.camera #jeu .compte{margin-top:auto}
+#jeu .compte{font-size:min(45vw,28dvh);min-height:.8em}
+
+#points{gap:.75rem;padding-top:.75rem;padding-bottom:0}
+#points h2{font-size:1.6rem}
+#points small{font:500 1rem Roboto,"Segoe UI",system-ui,sans-serif}
+figure{margin:0;padding:.6rem .6rem .9rem;background:#fff;box-shadow:0 3px 0 rgba(23,19,14,.35)}
+figure img{display:block;width:100%;max-height:40dvh;object-fit:contain;background:var(--encre);min-height:8rem}
+figcaption{padding:.7rem .25rem 0;font-weight:700;line-height:1.25}
+#gagnants{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));gap:.45rem}
+#gagnants button{min-height:3rem;padding:.2rem .3rem;font-size:1.15rem;line-height:1;overflow-wrap:break-word}
+#gagnants button.long{font-size:.95rem}
+#points .fixe{grid-template-columns:2fr 1fr}
+#points .fixe button{min-height:3.25rem;font-size:1.15rem;padding:.3rem}
+#points .fixe:has([hidden]){grid-template-columns:1fr}
+
+#classement{list-style:none;margin:0;padding:0;font-size:1.5rem;line-height:1.1}
+#classement li{display:grid;grid-template-columns:2.5rem 1fr auto;padding:.4rem 0;border-bottom:3px solid var(--encre)}
+#classement li.premier{font-size:2rem;color:#a01c0d}
+#bilanSuite{grid-template-columns:1fr 1fr}
+#encore{grid-column:1/-1}
+#champion{padding:1.5rem 1rem;border-radius:1rem;background:var(--rouge);color:#fff;text-align:center}
+#champion p{font-weight:700}
+#champion strong{display:block;font:800 clamp(2.5rem,15vw,5rem)/1 "Roboto Condensed","sans-serif-condensed","Arial Narrow",Impact,sans-serif;overflow-wrap:anywhere;margin:.15em 0}
+#confettis{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#confettis i{position:absolute;top:-1rem;width:.7rem;height:1.1rem;animation:tombe 3.5s linear both}
+@keyframes tombe{to{transform:translateY(110dvh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){#confettis{display:none}}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.6rem;margin-bottom:1rem}
+.photos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border:4px solid #fff}
+
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#flash.on{animation:flash .5s ease-out}
+@keyframes flash{from{opacity:1}to{opacity:0}}
+#avis{position:fixed;left:1rem;right:1rem;top:max(1rem,env(safe-area-inset-top));z-index:2;max-width:36rem;margin:auto;padding:1rem;border-radius:.75rem;background:var(--encre);color:var(--papier);border:2px solid var(--papier)}
+@media (orientation:landscape) and (max-height:500px){
+  #cam:not([hidden]) .carte{width:min(100%,38rem);grid-template-columns:auto 1fr;align-items:center;padding:1rem}
+  #cam .carte #qr{grid-row:1/4;grid-column:1}
+  #cam .carte>:not(#qr){grid-column:2}
+  #qr svg{width:60dvh;max-height:none}
+  #jeu{gap:.5rem;padding-block:.75rem}
+}

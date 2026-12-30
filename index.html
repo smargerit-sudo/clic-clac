@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd21f">
+<meta name="description" content="Le jeu de photos à deux téléphones : une consigne, un compte à rebours, clic-clac.">
+<title>Clic-Clac</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317130e'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ffd21f'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23e5311d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<video id="video" playsinline muted aria-label="Aperçu de la caméra"></video>
+
+<section id="accueil">
+  <svg class="oeil" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#17130e"/><circle cx="100" cy="100" r="72" fill="#fff9e8"/><circle cx="100" cy="100" r="44" fill="#e5311d"/><circle cx="118" cy="82" r="12" fill="#fff9e8"/></svg>
+  <h1>Clic-Clac</h1>
+  <p id="pitch">Une consigne, quelques secondes, une photo. Posez un téléphone face au groupe et gardez l'autre près de vous.</p>
+  <div class="actions">
+    <button id="reprendre" hidden>Reprendre la partie</button>
+    <button id="rejoindre" hidden>Rejoindre l'appareil photo</button>
+    <button id="roleCam">Ce téléphone prend les photos</button>
+    <button id="roleSolo" class="leger">Jouer avec un seul téléphone</button>
+    <button id="ouvrirAlbum" class="leger" hidden></button>
+  </div>
+</section>
+
+<section id="cam" class="surVideo" hidden>
+  <div id="jumelage" class="carte">
+    <h2>Scannez avec l'autre téléphone</h2>
+    <div id="qr"></div>
+    <p id="etatCam" role="status">Préparation…</p>
+    <button id="envoyerLien" class="leger" hidden>Envoyer le lien</button>
+  </div>
+  <p id="camTexte" class="bandeau" hidden></p>
+  <p id="camCompte" class="compte" aria-live="off"></p>
+  <div class="barre"><button class="leger retourner">Changer de caméra</button><button class="leger quitter">Quitter</button></div>
+</section>
+
+<section id="joueurs" hidden>
+  <h2>Qui joue&nbsp;?</h2>
+  <form id="ajout"><label for="prenom" class="cache">Prénoms, séparés par des virgules</label><input id="prenom" placeholder="Awa, Steph, Moussa" autocomplete="off" enterkeyhint="done"><button>Ajouter</button></form>
+  <button id="dicter" type="button" aria-pressed="false">Dicter tous les prénoms</button>
+  <p id="compteJoueurs" role="status"></p>
+  <ul id="liste"></ul>
+  <fieldset><legend>Temps par consigne</legend><div id="temps"></div></fieldset>
+  <div class="actions fixe"><button id="valider">C'est bon</button><button class="leger quitter">Quitter</button></div>
+</section>
+
+<section id="pret" class="surVideo" hidden>
+  <div class="carte">
+    <h2 id="pretTitre"></h2>
+    <p id="pretTexte" role="status"></p>
+    <button id="lancer">Lancer</button>
+    <button class="leger retourner">Changer de caméra</button>
+    <button id="modifier" class="leger">Joueurs et réglages</button>
+    <button class="leger quitter">Quitter</button>
+  </div>
+</section>
+
+<section id="jeu" class="surVideo" hidden>
+  <p id="numero"></p>
+  <div id="cadre"><div id="consigne"><strong></strong><span></span></div></div>
+  <p id="compte" class="compte" aria-live="off"></p>
+  <button id="arreter" class="leger">Arrêter après cette photo</button>
+</section>
+
+<section id="points" hidden>
+  <p id="pointsNumero"></p>
+  <figure><img id="tirage" alt=""><figcaption id="legende"></figcaption></figure>
+  <h2>Qui a réussi&nbsp;? <small>1 point chacun</small></h2>
+  <div id="gagnants"></div>
+  <div class="actions fixe"><button id="suivante"></button><button id="precedente" class="leger">Photo précédente</button></div>
+</section>
+
+<section id="bilan" hidden>
+  <h2 id="bilanTitre"></h2>
+  <div id="champion" hidden><p></p><strong></strong><span></span></div>
+  <ol id="classement"></ol>
+  <div class="actions fixe" id="bilanSuite"><button id="encore">Encore 5 photos</button><button id="terminer" class="leger">Terminer la partie</button><button id="retard" class="leger">Joueurs, réglages</button></div>
+  <div id="albumFin"></div>
+  <div class="actions" id="bilanFin"><button id="nouvelle" class="leger">Nouvelle partie</button><button class="leger quitter">Quitter</button></div>
+</section>
+
+<section id="album" hidden>
+  <h2>Photos de ce téléphone</h2>
+  <div id="albumTout"></div>
+  <div class="actions"><button class="leger quitter">Retour</button><button id="effacer" class="leger danger">Effacer toutes les photos</button></div>
+</section>
+
+<div id="confettis" aria-hidden="true"></div>
+<div id="flash"></div>
+<p id="avis" role="alert" hidden></p>
+<script src="consignes.js"></script>
+<script src="qrcode.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="jeu.js"></script>
+</body>
+</html>
