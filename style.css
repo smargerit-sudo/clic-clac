@@ -55,6 +55,7 @@ button:active:not(:disabled){transform:scale(.98)}
 #liste button{min-height:3rem;padding:.3rem .9rem;background:var(--clair);color:var(--encre);font-size:1.15rem}
 fieldset{border:0;margin:0;padding:0}
 legend{padding:0 0 .5rem;font-weight:700}
+#joueurs .fixe{grid-template-columns:2fr 1fr}
 #temps{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
 #temps button{padding:.3rem;white-space:nowrap}
 #temps button,#gagnants button{background:var(--clair);color:var(--encre)}
@@ -152,7 +153,6 @@ figure img{display:block;width:100%;max-height:48dvh;min-height:8rem;object-fit:
   .camera #pret h2{font-size:1.5rem}
   .camera #pret #pretTexte{font-size:1rem;line-height:1.25}
   #joueurs,#bilan,#album{max-width:52rem}
-  #joueurs .fixe{grid-template-columns:2fr 1fr}
   #bilanSuite{grid-template-columns:2fr 1fr 1fr}
   #encore{grid-column:auto}
   body:not(.camera) #jeu{display:grid;grid-template:auto 1fr auto/1fr auto;column-gap:1.5rem}
