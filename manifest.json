@@ -1,0 +1,23 @@
+{
+  "name": "Clic-Clac",
+  "short_name": "Clic-Clac",
+  "lang": "fr",
+  "start_url": ".",
+  "display": "fullscreen",
+  "background_color": "#ffd21f",
+  "theme_color": "#ffd21f",
+  "icons": [
+    {
+      "src": "icone.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icone.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

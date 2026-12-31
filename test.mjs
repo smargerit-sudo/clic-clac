@@ -8,7 +8,7 @@ import { chromium, devices } from 'playwright-core';
 const [, , site, captures] = process.argv;
 let url = site, serveur;
 if (!url) {
-  const types = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+  const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', json: 'application/manifest+json', png: 'image/png' };
   serveur = http.createServer(async (q, r) => {
     const f = q.url === '/' ? 'index.html' : q.url.slice(1).replace(/[^\w.-]/g, '');
     try { const d = await readFile(new URL(f, import.meta.url)); r.setHeader('Content-Type', types[f.split('.').pop()]); r.end(d); }
@@ -71,6 +71,7 @@ async function deuxTelephones() {
   await jeu.evaluate(() => { S.tours = preparer().map((t, i) => ({ ...t, bonus: i === 1, surprise: i === 2 })); });
   await serie(jeu, '5-joueurs-consigne');
   await cam.photo('6-fixe-compte');
+  assert.ok(await cam.evaluate(() => document.fullscreenElement && $('agrandir').hidden), 'plein écran sur le téléphone fixe');
   await cam.waitForFunction(() => document.querySelector('#compte').textContent === '2');
   await cam.photo('6b-fixe-visee');
   // La photo prise s'affiche aussitôt sur les deux téléphones.
@@ -156,6 +157,7 @@ async function unTelephone() {
   await solo.goto(url);
   await solo.photo('9-accueil');
   await solo.click('#roleSolo');
+  await solo.waitForFunction(() => document.fullscreenElement);
   await solo.fill('#prenom', 'Marie Claire, b et C');
   await solo.click('#ajout button');
   assert.deepEqual(await solo.evaluate(() => S.joueurs), ['Marie Claire', 'B', 'C']);
@@ -210,6 +212,18 @@ async function unTelephone() {
 
   // Tirage : aucune répétition avant d'avoir tout vu ; consignes toutes affichables sans être coupées.
   assert.equal(await solo.evaluate(() => { const v = []; for (let i = 0; i < 10; i++) tirer(v, 5); return new Set(v).size; }), 50);
+  // Options : tout coupé, ni bonus, ni surprise, ni défi ; bonus allumé, un seul par série. Le choix survit au rechargement.
+  await solo.evaluate(() => aller('joueurs'));
+  assert.deepEqual(await solo.$$eval('#options input', l => l.map(c => c.checked)), [true, true, false]);
+  await solo.uncheck('[name=surprise]');
+  await solo.uncheck('[name=defis]');
+  const series = () => solo.evaluate(() => { return Array.from({ length: 40 }, () => preparer()).map(l => ['bonus', 'surprise'].map(k => l.filter(x => x[k]).length).concat(l.filter(x => CONSIGNES[x.n].includes('{joueur}')).length)); });
+  assert.ok((await series()).every(s => s.join() === '0,0,0'));
+  await solo.check('[name=bonus]');
+  assert.ok((await series()).every(s => s.join() === '1,0,0'));
+  await solo.photo('14-options');
+  await solo.reload();
+  assert.deepEqual(await solo.evaluate(() => S.options), { surprise: false, defis: false, bonus: true });
   assert.equal(await solo.evaluate(() => lire({ n: CONSIGNES.findIndex(c => c.startsWith('{joueur}')), qui: 'Awa' }).texte), "Awa prend une pose, tout le monde l'imite");
   for (const viewport of [{ width: 360, height: 640 }, { width: 640, height: 360 }]) for (const role of ['jeu', 'solo']) {
     await solo.setViewportSize(viewport);

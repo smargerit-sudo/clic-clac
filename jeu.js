@@ -5,7 +5,7 @@ const wait = ms => new Promise(ok => setTimeout(ok, ms));
 const video = $('video');
 
 /* ---------- Partie : sauvée à chaque étape, pour survivre à un rechargement ---------- */
-const S = { role: null, camId: null, monId: null, joueurs: [], secs: 15, vus: [], partie: null, tours: [], phase: 'joueurs' };
+const S = { role: null, camId: null, monId: null, joueurs: [], secs: 15, options: { surprise: true, defis: true, bonus: false }, vus: [], partie: null, tours: [], phase: 'joueurs' };
 try { Object.assign(S, JSON.parse(localStorage.getItem('clic-clac'))); } catch {}
 const sauve = () => { try { localStorage.setItem('clic-clac', JSON.stringify(S)); } catch {} };
 
@@ -18,7 +18,7 @@ const lire = ({ n, qui = '' }) => {
 function tirer(vus, n) {
   const tirage = [];
   while (tirage.length < n) {
-    const reste = [...CONSIGNES.keys()].filter(i => !vus.includes(i) && !tirage.includes(i));
+    const reste = [...CONSIGNES.keys()].filter(i => !vus.includes(i) && !tirage.includes(i) && (S.options.defis || !CONSIGNES[i].includes('{joueur}')));
     if (!reste.length) { vus.length = 0; continue; }
     tirage.push(reste[Math.floor(Math.random() * reste.length)]);
   }
@@ -138,6 +138,10 @@ function parler(texte) {
     speechSynthesis.speak(phrase);
   });
 }
+// Les barres du navigateur mangent la moitié d'un téléphone couché. À appeler pendant un toucher, sinon le navigateur refuse.
+const tactile = matchMedia('(pointer:coarse)').matches;
+const pleinEcran = () => { if (tactile && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); };
+document.addEventListener('fullscreenchange', () => { $('agrandir').hidden = !!document.fullscreenElement; });
 const veille = () => navigator.wakeLock?.request('screen').catch(() => {});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !S.actif) return;
@@ -360,6 +364,7 @@ const arrivee = (cle, secs) => new Promise(ok => { attentes.set(cle, ok); setTim
 
 /* ---------- Déroulement ---------- */
 async function demarrer(role) {
+  pleinEcran();
   S.role = role;
   S.actif = true;
   audio ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -464,10 +469,10 @@ function pret() {
   if (solo) reveiller().catch(() => {});
 }
 
-// Une photo bonus par série, et parfois une photo surprise. Les défis « {joueur} » visent quelqu'un au hasard.
+// Selon les options : une photo bonus par série, et parfois une photo surprise. Les défis « {joueur} » visent quelqu'un au hasard.
 function preparer() {
-  const debut = S.tours.length, bonus = Math.floor(Math.random() * SERIE);
-  const surprise = Math.random() < .7 ? Math.floor(Math.random() * SERIE) : -1;
+  const debut = S.tours.length, bonus = S.options.bonus ? Math.floor(Math.random() * SERIE) : -1;
+  const surprise = S.options.surprise && Math.random() < .7 ? Math.floor(Math.random() * SERIE) : -1;
   return tirer(S.vus, SERIE).map((n, i) => ({
     cle: `${S.partie}-${String(debut + i + 1).padStart(2, '0')}`, n, fait: false, compte: false, gagnants: [],
     qui: S.joueurs[Math.floor(Math.random() * S.joueurs.length)], bonus: i === bonus, surprise: i === surprise,
@@ -476,6 +481,7 @@ function preparer() {
 let enSerie = false, stop = false;
 async function serie() {
   if (enSerie) return;
+  pleinEcran(); // si on en est sorti entre-temps
   enSerie = true;
   stop = false;
   if (S.tours.every(t => t.fait)) {
@@ -671,13 +677,18 @@ $('roleSolo').onclick = () => { neuve(); demarrer('solo'); };
 $('rejoindre').onclick = () => { S.camId = invite; neuve(); demarrer('jeu'); };
 $('reprendre').onclick = () => { if (invite) S.camId = invite; demarrer(invite ? 'jeu' : S.role); };
 $('ajout').onsubmit = e => { e.preventDefault(); ecrire(); };
+for (const c of document.querySelectorAll('#options input')) {
+  c.checked = S.options[c.name];
+  c.onchange = () => { S.options[c.name] = c.checked; sauve(); };
+}
 $('dicter').onclick = () => dicter(!dictee);
 $('valider').onclick = () => { dicter(false); ecrire(); aller('pret'); };
 $('lancer').onclick = serie;
 $('modifier').onclick = $('retard').onclick = () => aller('joueurs');
 $('arreter').onclick = () => { stop = true; $('arreter').disabled = true; };
 $('encore').onclick = () => aller('pret');
-$('diaporama').onclick = diaporama;
+$('agrandir').onclick = pleinEcran;
+$('diaporama').onclick = () => { pleinEcran(); diaporama(); };
 $('terminer').onclick = () => aller('fin');
 $('nouvelle').onclick = () => { neuve(); aller('joueurs'); };
 $('ouvrirAlbum').onclick = () => { montrer('album'); album($('albumTout'), ''); };
@@ -692,6 +703,7 @@ for (const b of document.querySelectorAll('.quitter')) b.onclick = () => { locat
 
 /* ---------- Accueil ---------- */
 S.actif = false;
+$('astuce').hidden = !tactile || document.fullscreenEnabled || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches;
 const invite = location.hash.match(/^#tel=([\w-]{8,60})$/)?.[1];
 addEventListener('hashchange', () => location.reload());
 const enCours = S.role && S.role !== 'cam' && S.phase !== 'fin' && S.tours.length > 0;
