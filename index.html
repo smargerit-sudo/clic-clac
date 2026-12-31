@@ -39,7 +39,7 @@
     <button id="envoyerLien" class="leger" hidden>Envoyer le lien</button>
   </div>
   <p id="camTexte" class="bandeau" hidden></p>
-  <p id="camCompte" class="compte" aria-live="off"></p>
+  <p class="conseil"><i aria-hidden="true"></i>Couchez le téléphone : on voit tout le monde.</p>
   <div class="barre"><button class="leger retourner">Changer de caméra</button><button class="leger quitter">Quitter</button></div>
 </section>
 
@@ -57,31 +57,35 @@
   <div class="carte">
     <h2 id="pretTitre"></h2>
     <p id="pretTexte" role="status"></p>
+    <p class="conseil"><i aria-hidden="true"></i>Couchez le téléphone : on voit tout le monde.</p>
     <button id="lancer">Lancer</button>
-    <button class="leger retourner">Changer de caméra</button>
-    <button id="modifier" class="leger">Joueurs et réglages</button>
-    <button class="leger quitter">Quitter</button>
+    <div class="rangee"><button class="leger retourner">Autre caméra</button><button id="modifier" class="leger">Réglages</button><button class="leger quitter">Quitter</button></div>
   </div>
 </section>
 
 <section id="jeu" class="surVideo" hidden>
   <p id="numero"></p>
   <div id="cadre"><div id="consigne"><strong></strong><span></span></div></div>
-  <p id="compte" class="compte" aria-live="off"></p>
+  <p id="compte" aria-live="off"></p>
   <button id="arreter" class="leger">Arrêter après cette photo</button>
 </section>
 
 <section id="points" hidden>
-  <p id="pointsNumero"></p>
-  <figure><img id="tirage" alt=""><p id="attente" role="status" hidden></p><figcaption id="legende"></figcaption></figure>
-  <h2>Qui a réussi&nbsp;? <small>1 point chacun</small></h2>
-  <div id="gagnants"></div>
-  <div class="actions fixe"><button id="suivante"></button><button id="precedente" class="leger">Photo précédente</button></div>
+  <figure><img id="tirage" alt=""><p id="attente" role="status" hidden></p></figure>
+  <div id="verdict">
+    <p id="pointsNumero"></p>
+    <h2 id="legende"></h2>
+    <p id="regle"></p>
+    <h3>Qui a réussi&nbsp;? <small id="valeur"></small></h3>
+    <div id="gagnants"></div>
+    <div class="actions fixe"><button id="suivante"></button><button id="precedente" class="leger">Photo précédente</button></div>
+  </div>
 </section>
 
 <section id="bilan" hidden>
   <h2 id="bilanTitre"></h2>
   <div id="champion" hidden><p></p><strong></strong><span></span></div>
+  <button id="diaporama" hidden>Voir le diaporama</button>
   <ol id="classement"></ol>
   <div class="actions fixe" id="bilanSuite"><button id="encore">Encore 5 photos</button><button id="terminer" class="leger">Terminer la partie</button><button id="retard" class="leger">Joueurs, réglages</button></div>
   <div id="albumFin"></div>
@@ -95,6 +99,7 @@
 </section>
 
 <div id="confettis" aria-hidden="true"></div>
+<dialog id="revue" aria-label="Photo"><img alt=""><p><strong></strong><span></span></p></dialog>
 <div id="flash"></div>
 <p id="avis" role="alert" hidden></p>
 <script src="consignes.js"></script>

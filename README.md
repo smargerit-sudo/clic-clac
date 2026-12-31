@@ -12,11 +12,11 @@
 
 De 2 à une quinzaine de joueurs, avec deux téléphones sur le même Wi-Fi.
 
-1. **Le téléphone fixe** : ouvrez [le jeu](https://clic-clac.pages.dev), touchez « Ce téléphone prend les photos », puis posez-le face au groupe. À 15, comptez 4 à 5 mètres de recul.
+1. **Le téléphone fixe** : ouvrez [le jeu](https://clic-clac.pages.dev), touchez « Ce téléphone prend les photos », puis posez-le face au groupe. Couché, il voit tout le monde. À 15, comptez 4 à 5 mètres de recul.
 2. **L'autre téléphone** : scannez le QR code affiché, puis dictez ou écrivez les prénoms.
-3. **Lancez la série** : 5 consignes et 5 photos s'enchaînent sans toucher au téléphone.
-4. **Regardez les photos** et touchez les prénoms de ceux qui ont réussi : 1 point chacun.
-5. **Recommencez**, puis terminez la partie pour sacrer le champion et partager les photos.
+3. **Lancez la série** : 5 consignes et 5 photos s'enchaînent sans toucher au téléphone. Chaque photo s'affiche 3 secondes avant la suite. L'une d'elles est un bonus : elle vaut 2 points.
+4. **Regardez les photos** et touchez les prénoms de ceux qui ont réussi : 1 point chacun, 2 pour la photo bonus.
+5. **Recommencez**, puis terminez la partie pour sacrer le champion, lancer le diaporama et partager les photos. Méfiez-vous : une photo surprise s'y glisse parfois.
 
 Un seul téléphone ? Le jeu marche aussi, avec la caméra avant.
 
@@ -35,7 +35,7 @@ Toutes les consignes sont dans [`consignes.js`](consignes.js), une par ligne :
 "Voyager à dos d'humain|Seuls les passagers marquent.",
 ```
 
-La partie après `|` est une précision facultative. Ajoutez votre ligne **à la fin de la liste** en [modifiant le fichier](https://github.com/smargerit-sudo/clic-clac/edit/main/consignes.js), ou [écrivez-la dans un ticket](https://github.com/smargerit-sudo/clic-clac/issues/new). Une bonne consigne se comprend en deux secondes, se juge sur la photo et ne met personne mal à l'aise.
+La partie après `|` est une précision facultative. `{joueur}` est remplacé par un prénom tiré au hasard. Ajoutez votre ligne **à la fin de la liste** en [modifiant le fichier](https://github.com/smargerit-sudo/clic-clac/edit/main/consignes.js), ou [écrivez-la dans un ticket](https://github.com/smargerit-sudo/clic-clac/issues/new). Une bonne consigne se comprend en deux secondes, se juge sur la photo et ne met personne mal à l'aise.
 
 ## Pour les développeurs
 

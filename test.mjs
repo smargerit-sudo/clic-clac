@@ -67,10 +67,15 @@ async function deuxTelephones() {
   await jeu.click('#valider');
   await jeu.waitForSelector('#lancer:enabled');
   await jeu.photo('4-joueurs-pret');
+  // Tirage imposé : bonus sur la 2e photo, surprise pendant la 3e (après le rechargement).
+  await jeu.evaluate(() => { S.tours = preparer().map((t, i) => ({ ...t, bonus: i === 1, surprise: i === 2 })); });
   await serie(jeu, '5-joueurs-consigne');
   await cam.photo('6-fixe-compte');
-  await cam.waitForFunction(() => document.querySelector('#camCompte').textContent === '2');
+  await cam.waitForFunction(() => document.querySelector('#compte').textContent === '2');
   await cam.photo('6b-fixe-visee');
+  // La photo prise s'affiche aussitôt sur les deux téléphones.
+  await Promise.all([cam, jeu].map(p => p.waitForFunction(() => $('revue').open && $('revue').querySelector('img').naturalWidth >= 640)));
+  await jeu.photo('6c-joueurs-photo');
 
   // Rechargement en pleine série : la partie reprend où elle en était.
   await jeu.waitForFunction(() => S.tours.filter(t => t.fait).length === 2);
@@ -88,15 +93,21 @@ async function deuxTelephones() {
     await jeu.click('#suivante');
   }
   await jeu.waitForSelector('#encore');
-  assert.deepEqual(await jeu.$$eval('#classement li', l => l.slice(0, 4).map(x => [...x.children].map(s => s.textContent).join(' '))), ['1 Lina 5', '2 Awa 2', '3 Moussa 0', '3 Jean-Christophe 0']);
+  assert.deepEqual(await jeu.$$eval('#classement li', l => l.slice(0, 4).map(x => [...x.children].map(s => s.textContent).join(' '))), ['1 Lina 6', '2 Awa 3', '3 Moussa 0', '3 Jean-Christophe 0']);
   await jeu.photo('7b-joueurs-recap');
   await jeu.click('#terminer');
-  await jeu.waitForFunction(() => document.querySelectorAll('#albumFin img').length === 5);
+  await jeu.waitForFunction(() => document.querySelectorAll('#albumFin img').length === 6); // dont la surprise
   assert.equal(await jeu.textContent('#champion strong'), 'Lina');
   await jeu.photo('8-joueurs-fin');
+  await jeu.click('#diaporama');
+  await jeu.waitForFunction(() => $('revue').textContent.includes('Lina') && $('revue').querySelector('img').naturalWidth > 640);
+  await jeu.photo('8b-diaporama');
+  await jeu.waitForFunction(() => $('revue').textContent === 'Photo surprise !');
+  await jeu.click('#revue');
+  await jeu.waitForFunction(() => !$('revue').open);
   const [fichier] = await Promise.all([jeu.waitForEvent('download'), jeu.click('text=Enregistrer sur ce téléphone')]);
   assert.match(fichier.suggestedFilename(), /^clic-clac-.*-01\.jpg$/);
-  assert.equal((await cam.evaluate(() => cles())).length, 5, 'le téléphone fixe garde aussi les photos');
+  assert.equal((await cam.evaluate(() => cles())).length, 6, 'le téléphone fixe garde aussi les photos');
 
   // Coupure : le téléphone fixe disparaît puis revient sous la même identité.
   await jeu.click('#nouvelle');
@@ -151,14 +162,37 @@ async function unTelephone() {
   await solo.click('#temps button:first-child');
   await solo.click('#valider');
   await solo.photo('10-solo-pret');
-  await solo.evaluate(() => S.vus.push(10)); // évite la consigne à 3 s, trop courte pour toucher « Arrêter »
-  await serie(solo, '11-solo-consigne');
+  await solo.evaluate(() => {
+    CONSIGNES.forEach((c, i) => { if (c.startsWith('3#')) S.vus.push(i); }); // trop courtes pour toucher « Arrêter »
+    S.tours = preparer().map((t, i) => ({ ...t, bonus: !i, surprise: !i }));
+    parler = () => new Promise(ok => { window.finLecture = ok; });
+  });
+  await solo.click('#lancer');
+  await solo.waitForSelector('#jeu:not([hidden])');
+  assert.match(await solo.textContent('#numero'), /bonus/);
+  await solo.photo('11a-solo-lecture');
+  await solo.setViewportSize({ width: 780, height: 390 });
+  await solo.photo('11a-solo-lecture-couche');
+  await solo.setViewportSize({ width: 390, height: 780 });
+  await solo.evaluate(() => { parler = () => wait(300); finLecture(); });
+  await solo.waitForFunction(() => $('compte').textContent === '5');
+  await solo.photo('11-solo-consigne');
   await solo.click('#arreter');
   await solo.waitForFunction(() => document.querySelector('#compte').textContent === '2');
-  assert.deepEqual(await solo.evaluate(() => ['numero', 'cadre', 'arreter', 'compte'].map(i => getComputedStyle($(i)).visibility)), ['hidden', 'hidden', 'hidden', 'visible']);
+  assert.deepEqual(await solo.evaluate(() => ['cadre', 'arreter', 'compte'].map(i => getComputedStyle($(i)).visibility)), ['hidden', 'hidden', 'visible']);
+  assert.equal(await solo.evaluate(() => $('numero').offsetHeight), 0);
   await solo.photo('11b-solo-visee');
+  await solo.waitForFunction(() => $('revue').open);
+  await solo.photo('11c-solo-photo');
   await solo.waitForFunction(() => document.querySelector('#tirage').naturalWidth > 100);
   assert.equal(await solo.textContent('#pointsNumero'), 'Photo 1 sur 1');
+  assert.equal(await solo.textContent('#valeur'), 'Bonus : 2 points chacun');
+  assert.equal((await solo.evaluate(() => cles())).length, 2, 'la photo surprise est gardée');
+  // Couché : tous les prénoms restent visibles à côté de la photo.
+  await solo.setViewportSize({ width: 780, height: 390 });
+  assert.ok(await solo.evaluate(() => { const b = $('suivante').getBoundingClientRect(); return b.bottom <= innerHeight && [...$('gagnants').children].every(x => x.getBoundingClientRect().bottom <= b.top); }));
+  await solo.photo('11d-solo-points-couche');
+  await solo.setViewportSize({ width: 390, height: 780 });
 
   // Caméra figée avant chaque photo : elle est relancée, et les photos sont toutes différentes.
   await solo.click('#suivante');
@@ -172,20 +206,22 @@ async function unTelephone() {
     const l = await Promise.all((await cles()).map(async c => new Uint8Array(await crypto.subtle.digest('SHA-1', await (await photo(c)).arrayBuffer())).join()));
     return [l.length, new Set(l).size];
   });
-  assert.ok(prises >= 4 && uniques === prises, `caméra figée : ${uniques} images différentes sur ${prises}`);
+  assert.ok(prises >= 5 && uniques === prises, `caméra figée : ${uniques} images différentes sur ${prises}`);
 
   // Tirage : aucune répétition avant d'avoir tout vu ; consignes toutes affichables sans être coupées.
   assert.equal(await solo.evaluate(() => { const v = []; for (let i = 0; i < 10; i++) tirer(v, 5); return new Set(v).size; }), 50);
-  for (const role of ['jeu', 'solo']) assert.deepEqual(await solo.evaluate(r => {
-    S.role = r;
-    montrer('jeu');
-    return CONSIGNES.filter((_, i) => {
-      const { texte, precision } = lire(i), c = $('consigne');
-      c.children[0].textContent = texte; c.children[1].textContent = precision; $('compte').textContent = '10';
-      ajuster();
-      return c.offsetHeight > $('cadre').clientHeight || c.scrollWidth > $('cadre').clientWidth;
-    });
-  }, role), []);
+  assert.equal(await solo.evaluate(() => lire({ n: CONSIGNES.findIndex(c => c.startsWith('{joueur}')), qui: 'Awa' }).texte), "Awa prend une pose, tout le monde l'imite");
+  for (const viewport of [{ width: 360, height: 640 }, { width: 640, height: 360 }]) for (const role of ['jeu', 'solo']) {
+    await solo.setViewportSize(viewport);
+    assert.deepEqual(await solo.evaluate(r => {
+      S.role = r;
+      return CONSIGNES.filter((_, n) => {
+        annoncer({ numero: 5, bonus: true, ...lire({ n, qui: 'Jean-Christophe' }) });
+        const c = $('consigne');
+        return c.offsetHeight > $('cadre').clientHeight || c.scrollWidth > $('cadre').clientWidth;
+      });
+    }, role), [], `${role} ${viewport.width}`);
+  }
   const pc = await telephone('ordinateur', { width: 1280, height: 800 });
   await pc.goto(url);
   await pc.photo('12-ordinateur');
@@ -194,5 +230,5 @@ async function unTelephone() {
 try {
   await Promise.all([deuxTelephones(), unTelephone(), wifiLent()]);
   assert.deepEqual(erreurs, []);
-  console.log('OK : partie à deux téléphones, reprise, coupure, Wi-Fi lent, un seul téléphone, caméra figée, tirage');
+  console.log('OK : partie à deux téléphones, reprise, coupure, Wi-Fi lent, un seul téléphone, caméra figée, tirage, bonus, surprise, diaporama');
 } finally { await nav.close(); serveur?.close(); }
