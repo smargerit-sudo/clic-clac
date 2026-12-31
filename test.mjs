@@ -78,13 +78,11 @@ async function deuxTelephones() {
   await Promise.all([cam, jeu].map(p => p.waitForFunction(() => $('revue').open && $('revue').querySelector('img').naturalWidth >= 640)));
   await jeu.photo('6c-joueurs-photo');
 
-  // Rechargement en pleine série : la partie reprend où elle en était.
+  // Rechargement en pleine série : le téléphone qui filme continue, l'autre le rattrape tout seul.
   await jeu.waitForFunction(() => S.tours.filter(t => t.fait).length === 2);
   await jeu.reload();
   await jeu.click('#reprendre');
-  await jeu.waitForSelector('#lancer:enabled');
-  assert.match(await jeu.textContent('#pretTexte'), /^3 photos/);
-  await jeu.click('#lancer');
+  await jeu.waitForFunction(() => enSerie && !$('jeu').hidden && $('compte').textContent);
   await jeu.waitForSelector('#points:not([hidden])', { timeout: 120000 });
   for (let i = 0; i < 5; i++) {
     await jeu.waitForFunction(n => document.querySelector('#pointsNumero').textContent.startsWith(`Photo ${n}`) && document.querySelector('#tirage').naturalWidth > 100, i + 1);
@@ -116,8 +114,49 @@ async function deuxTelephones() {
   await cam.reload();
   await jeu.waitForSelector('#lancer:disabled');
   await cam.click('#roleCam');
+  // Il s'éteint en pleine série : l'autre le voit dès son retour et propose de reprendre.
+  await jeu.click('#lancer:enabled');
+  await cam.waitForSelector('#jeu:not([hidden])');
+  await cam.reload();
+  await cam.click('#roleCam');
   await jeu.waitForSelector('#lancer:enabled');
+  assert.match(await jeu.textContent('#avis'), /n'a pas été prise/);
+  assert.equal(await jeu.textContent('#lancer'), 'Reprendre la série');
+}
 
+// Réseau en retard de 4 s dans les deux sens : un seul décompte sonore, et la photo part pile à zéro sur le téléphone qui filme.
+async function reseauEnRetard() {
+  const cam = await telephone('fixe en retard'), jeu = await telephone('joueurs en retard');
+  for (const p of [cam, jeu]) await p.addInitScript(() => {
+    const envoi = RTCDataChannel.prototype.send;
+    RTCDataChannel.prototype.send = function (d) { setTimeout(() => { try { envoi.call(this, d); } catch {} }, 4000); };
+    window.bips = 0;
+    addEventListener('DOMContentLoaded', () => {
+      const n = note, e = eclair, a = afficher;
+      note = (...x) => { bips++; n(...x); };
+      afficher = x => { if (!x) window.zero ??= performance.now(); a(x); };
+      eclair = () => { window.clac ??= performance.now(); e(); };
+    });
+  });
+  await cam.goto(url);
+  await cam.click('#roleCam');
+  await cam.waitForFunction(() => $('etatCam').textContent.startsWith('Visez'));
+  await jeu.goto(`${url}#tel=${await cam.evaluate(() => S.monId)}`);
+  await jeu.click('#rejoindre');
+  await jeu.fill('#prenom', 'Awa, Lina');
+  await jeu.click('#ajout button');
+  await jeu.click('#temps button:first-child');
+  await jeu.click('#valider');
+  await jeu.click('#lancer:enabled');
+  await jeu.click('#arreter');
+  await cam.waitForFunction(() => window.clac);
+  const retard = await cam.evaluate(() => clac - zero);
+  assert.ok(retard < 300, `photo prise ${Math.round(retard)} ms après zéro`);
+  await jeu.waitForFunction(() => $('revue').open);
+  await jeu.waitForFunction(() => $('tirage').naturalWidth > 100);
+  assert.equal(await jeu.evaluate(() => S.tours.length), 1);
+  assert.ok(await cam.evaluate(() => bips) >= 5);
+  assert.equal(await jeu.evaluate(() => bips), 0, 'le téléphone des joueurs reste muet');
 }
 
 // Wi-Fi lent : une photo qui met plus de 12 s à passer ne coupe pas la liaison et finit par arriver.
@@ -242,7 +281,7 @@ async function unTelephone() {
 }
 
 try {
-  await Promise.all([deuxTelephones(), unTelephone(), wifiLent()]);
+  await Promise.all([deuxTelephones(), unTelephone(), wifiLent(), reseauEnRetard()]);
   assert.deepEqual(erreurs, []);
-  console.log('OK : partie à deux téléphones, reprise, coupure, Wi-Fi lent, un seul téléphone, caméra figée, tirage, bonus, surprise, diaporama');
+  console.log('OK : partie à deux téléphones, reprise, coupure, Wi-Fi lent, réseau en retard, un seul téléphone, caméra figée, tirage, bonus, surprise, diaporama');
 } finally { await nav.close(); serveur?.close(); }

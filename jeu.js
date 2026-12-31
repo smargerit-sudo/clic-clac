@@ -92,6 +92,7 @@ addEventListener('resize', ajuster);
 // La consigne remplit l'écran pendant la lecture ; ensuite, sur le téléphone qui filme, la caméra prend la place.
 function annoncer({ numero, bonus, texte, precision }) {
   if ($('jeu').hidden) montrer('jeu');
+  $('revue').close();
   document.body.classList.add('lecture');
   viser(false);
   $('jeu').classList.remove('vite');
@@ -103,15 +104,11 @@ function annoncer({ numero, bonus, texte, precision }) {
   $('compte').textContent = '';
   ajuster();
 }
-function compter(secs, actif = () => true) {
-  document.body.classList.remove('lecture');
-  ajuster();
-  return decompter(secs, n => {
-    if (!actif()) return;
-    $('compte').textContent = n || '';
-    viser(n <= 3);
-    $('jeu').classList.toggle('vite', n > 0 && n <= 3);
-  });
+function afficher(n) {
+  if (document.body.classList.contains('lecture')) { document.body.classList.remove('lecture'); ajuster(); }
+  $('compte').textContent = n || '';
+  viser(n <= 3);
+  $('jeu').classList.toggle('vite', n > 0 && n <= 3);
 }
 
 /* ---------- Son, voix, écran allumé ---------- */
@@ -177,6 +174,7 @@ async function camera(sens = face) {
   face = sens;
   flux?.getTracks().forEach(t => t.stop());
   flux = null;
+  vue = 0;
   try {
     const f = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: sens }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
     if (moi !== appel) { f.getTracks().forEach(t => t.stop()); return true; } // un appel plus récent a pris la main
@@ -194,9 +192,11 @@ async function camera(sens = face) {
   }
 }
 // Une caméra « allumée » peut rester figée (écran éteint, autre appli) : seule une nouvelle image prouve qu'elle filme.
+let vue = 0; // heure de la dernière image reçue
 const imageNeuve = () => new Promise(ok => {
-  if (!video.requestVideoFrameCallback) return ok(true);
-  video.requestVideoFrameCallback(() => ok(true));
+  const oui = () => { vue = performance.now(); ok(true); };
+  if (!video.requestVideoFrameCallback) return oui();
+  video.requestVideoFrameCallback(oui);
   setTimeout(ok, 1500, false);
 });
 let reveil = null;
@@ -216,11 +216,13 @@ async function reduire(image) {
   const b = await createImageBitmap(image);
   return (await jpeg(b, 640, Math.round(640 * b.height / b.width), .6)).arrayBuffer();
 }
+// La caméra est vérifiée pendant les dernières secondes : au clac, l'image part sans rien attendre.
 async function declencher() {
-  await reveiller();
-  const image = await jpeg(video, video.videoWidth, video.videoHeight, .9);
-  if (!image) throw new Error('caméra');
+  if (performance.now() - vue > 1500) await reveiller();
+  const prise = jpeg(video, video.videoWidth, video.videoHeight, .9);
   eclair();
+  const image = await prise;
+  if (!image) throw new Error('caméra');
   return image;
 }
 function eclair() {
@@ -239,21 +241,24 @@ function exposer(image, titre = '', detail = '') {
   legende.children[0].textContent = titre;
   legende.children[1].textContent = detail;
 }
+function voir(image) {
+  exposer(image);
+  $('revue').onclick = null;
+  $('revue').show();
+}
 // La photo prise reste 3 s à l'écran ; la photo surprise part pendant que tout le monde la regarde.
 async function revoir(image, surprise) {
-  const r = $('revue');
-  if (image) { exposer(image); r.onclick = null; r.show(); }
+  voir(image);
   await wait(1500);
   let prise = false;
   if (surprise) try { await garder(surprise, await declencher()); prise = true; } catch {}
   await wait(1500);
-  if (image) r.close();
+  $('revue').close();
   return prise;
 }
 
 /* ---------- Liaison entre les deux téléphones ---------- */
 let pair, lien, entendu = 0, essai = 0, relie = false;
-const attentes = new Map();
 const envoyer = m => { if (lien?.open) lien.send(m); };
 
 function etat(oui) {
@@ -262,9 +267,9 @@ function etat(oui) {
   if (S.role === 'cam') {
     $('jumelage').hidden = oui;
     $('camTexte').hidden = !oui;
-    $('camTexte').textContent = 'Relié. Cadrez tout le groupe.';
-    if (document.body.classList.contains('lecture')) montrer('cam');
-  } else if (S.phase === 'pret') pret();
+    $('camTexte').textContent = 'Relié. Cadrez tout le groupe et montez le son.';
+  } else if (enSerie && !oui) avis("Liaison coupée. La série continue sur le téléphone qui filme.");
+  else if (S.phase === 'pret') pret();
 }
 function couper() {
   const ancien = lien;
@@ -299,44 +304,110 @@ function ouvrirPair(id) {
 }
 // Une fois par 2 s : rouvre ce qui est tombé et vérifie que l'autre téléphone répond.
 function entretenir() {
+  if (enSerie && Date.now() - nouvelles > 30000) {
+    enSerie = false;
+    $('revue').close();
+    aller('pret');
+    avis("Plus de nouvelles du téléphone qui prend les photos. Vérifiez-le, puis reprenez la série.");
+  }
   if (!pair || pair.destroyed) return ouvrirPair(S.role === 'cam' ? S.monId : null);
   if (pair.disconnected) { try { pair.reconnect(); } catch {} }
   if (lien && Date.now() - Math.max(entendu, essai) > 12000) couper();
   if (S.role === 'cam') return;
-  if (lien) { rapatrier(); return envoyer({ t: 'ping' }); }
+  if (lien) { rapatrier(); return ping(); }
   if (!pair.open) return;
   essai = Date.now();
   lien = pair.connect(S.camId, { reliable: true });
-  if (lien) { lien.on('open', () => envoyer({ t: 'ping' })); brancher(lien); }
+  if (lien) { lien.on('open', ping); brancher(lien); }
 }
 
 addEventListener('pagehide', () => lien?.close());
 
-let passage = 0;
+// Le téléphone qui filme reçoit toute la série d'un coup et la mène seul : voix, décompte, photos. Un Wi-Fi lent ne décale plus rien.
+// L'autre suit ce qu'il raconte. S'il en rate un bout, son prochain ping réclame la liste des photos prises.
+const ping = () => envoyer({ t: 'ping', stop: enSerie && stop, cles: S.phase === 'pret' ? S.tours.filter(t => !t.fait).map(t => t.cle) : [] });
+const cleValide = cle => /^[\w-]{1,40}$/.test(cle);
+let film = null, file = Promise.resolve();
 async function recevoirCam(m) {
-  if (m.t === 'ping') return envoyer({ t: 'pong' });
-  if (!/^[\w-]{1,40}$/.test(m.cle)) return;
-  if (m.t === 'demande') return envoyer({ t: 'photo', cle: m.cle, image: await (await photo(m.cle))?.arrayBuffer() ?? null });
-  if (m.t !== 'lire' && m.t !== 'tour') return;
-  const moi = ++passage;
-  annoncer(m);
-  reveiller().catch(() => {}); // laisse la lecture et le compte à rebours pour relancer une caméra figée
-  if (m.t === 'lire') return;
-  await compter(Math.min(60, Number(m.secs) || 10), () => moi === passage);
-  if (moi !== passage) return;
-  try {
-    const image = await declencher();
+  if (m.t === 'ping') {
+    if (m.stop) stop = true;
+    envoyer({ t: 'pong' });
+    if (film || !m.cles?.length) return;
+    const ici = await cles();
+    return envoyer({ t: 'fin', prises: m.cles.flatMap(c => [c, c + 's']).filter(c => ici.includes(c)) });
+  }
+  if (m.t === 'demande' && cleValide(m.cle)) return envoyer({ t: 'photo', cle: m.cle, image: await (await photo(m.cle))?.arrayBuffer() ?? null });
+  if (m.t !== 'serie' || !Array.isArray(m.serie)) return;
+  const liste = m.serie.filter(x => cleValide(x?.cle));
+  if (!liste.length || film?.includes(liste[0].cle)) return; // déjà en route
+  stop = true; // une série abandonnée s'arrête à sa photo en cours
+  file = file.then(() => filmer(liste));
+}
+// Sur l'appareil qui filme, seul ou relié.
+async function filmer(liste) {
+  const solo = S.role === 'solo', dire = solo ? suivre : envoyer, prises = [];
+  let echec = false;
+  film = liste.map(m => m.cle);
+  stop = false;
+  for (const m of liste) {
+    annoncer(m);
+    dire({ ...m, t: 'lire' });
+    reveiller().catch(() => {}); // laisse la lecture et le compte à rebours pour relancer une caméra figée
+    await parler(`${m.bonus ? 'Photo bonus, deux points ! ' : ''}${m.texte}. ${m.precision}`);
+    await decompter(Math.min(60, Number(m.secs) || 10), n => {
+      afficher(n);
+      dire({ ...m, t: 'compte', n });
+      if (n && n <= 3) reveiller().catch(() => {});
+    });
+    let image;
+    try { image = await declencher(); } catch { echec = true; break; }
+    const vu = revoir(image, m.surprise && m.cle + 's');
     await garder(m.cle, image);
-    envoyer({ t: 'prise', cle: m.cle, apercu: await reduire(image).catch(() => null) });
-    const surprise = m.surprise && m.cle + 's';
-    const seconde = await revoir(image, surprise);
-    if (surprise) envoyer({ t: seconde ? 'prise' : 'rate', cle: surprise });
-  } catch { envoyer({ t: 'rate', cle: m.cle }); }
-  if (moi === passage) montrer('cam');
+    prises.push(m.cle);
+    dire({ t: 'prise', cle: m.cle, apercu: !solo && await reduire(image).catch(() => null) });
+    if (await vu) prises.push(m.cle + 's');
+    if (stop) break;
+  }
+  film = null;
+  if (!solo) montrer('cam');
+  dire({ t: 'fin', prises, echec });
+}
+let nouvelles = 0; // heure du dernier message de la série
+function suivre(m) {
+  if (S.phase !== 'pret') return;
+  if (m.t === 'fin') return finir(m);
+  const t = S.tours.find(x => x.cle === m.cle);
+  if (!t) return;
+  nouvelles = Date.now();
+  if (!enSerie) { enSerie = true; stop = $('arreter').disabled = false; } // page rechargée en pleine série
+  if (m.t === 'prise') { t.fait = true; sauve(); }
+  if (S.role === 'solo') return;
+  if (m.t === 'prise' && m.apercu) voir(new Blob([m.apercu], { type: 'image/jpeg' }));
+  if (m.t === 'lire' || (m.t === 'compte' && ($('jeu').hidden || $('consigne').children[0].textContent !== m.texte))) annoncer(m);
+  if (m.t === 'compte') afficher(m.n);
+}
+function finir({ prises, echec }) {
+  if (!enSerie && !prises.length) return;
+  for (const t of S.tours) {
+    if (prises.includes(t.cle)) t.fait = true;
+    if (prises.includes(t.cle + 's')) t.seconde = true;
+  }
+  const suivie = enSerie;
+  enSerie = false;
+  $('revue').close();
+  if (echec || (!stop && S.tours.some(t => !t.fait))) {
+    aller('pret');
+    if (suivie) avis(S.role === 'solo'
+      ? "La caméra s'est bloquée. Fermez les autres applications qui l'utilisent, puis reprenez la série."
+      : "La photo n'a pas été prise. Vérifiez le téléphone qui prend les photos, puis reprenez la série.");
+    return;
+  }
+  S.tours = S.tours.filter(t => t.fait);
+  aller('points');
+  if (S.role !== 'solo') rapatrier();
 }
 async function recevoirJeu(m) {
-  if (m.t === 'prise' || m.t === 'rate') return attentes.get(m.cle)?.(m.t === 'prise' && m);
-  if (m.t !== 'photo') return;
+  if (m.t !== 'photo') return suivre(m);
   if (m.image) await garder(m.cle, new Blob([m.image], { type: 'image/jpeg' }));
   else {
     for (const t of S.tours) if (t.cle === m.cle) t.perdue = true; else if (t.cle + 's' === m.cle) t.seconde = false;
@@ -360,7 +431,6 @@ async function rapatrier() {
   demandee = cle;
   envoyer({ t: 'demande', cle });
 }
-const arrivee = (cle, secs) => new Promise(ok => { attentes.set(cle, ok); setTimeout(ok, secs * 1000, false); });
 
 /* ---------- Déroulement ---------- */
 async function demarrer(role) {
@@ -382,6 +452,7 @@ async function demarrer(role) {
     $('qr').innerHTML = q.createSvgTag({ scalable: true });
     $('envoyerLien').hidden = !navigator.share;
     $('envoyerLien').onclick = () => navigator.share({ url }).catch(() => {});
+    parler(' '); // iPhone : la voix n'est permise ensuite que si elle a servi pendant un toucher
     await camera('environment');
   }
   if (role === 'solo') await camera('user');
@@ -462,7 +533,7 @@ function pret() {
   $('pretTitre').textContent = solo || relie ? 'Tout le monde en place\u00a0?' : 'Connexion…';
   $('pretTexte').textContent = !solo && !relie
     ? "Je cherche le téléphone qui prend les photos. Il doit être allumé, sur la page du jeu et sur le même Wi-Fi."
-    : `${reste || SERIE} photo${(reste || SERIE) > 1 ? 's' : ''} à la suite, sans toucher au téléphone. Montez le son.`;
+    : `${reste || SERIE} photo${(reste || SERIE) > 1 ? 's' : ''} à la suite, sans toucher au téléphone. Montez le son${solo ? '' : ' du téléphone qui filme'}.`;
   $('lancer').textContent = reste ? 'Reprendre la série' : 'Lancer la série';
   $('lancer').disabled = !solo && !relie;
   document.querySelector('#pret .retourner').hidden = !solo;
@@ -479,58 +550,20 @@ function preparer() {
   }));
 }
 let enSerie = false, stop = false;
-async function serie() {
+function serie() {
   if (enSerie) return;
   pleinEcran(); // si on en est sorti entre-temps
   enSerie = true;
-  stop = false;
+  stop = $('arreter').disabled = false;
+  nouvelles = Date.now();
   if (S.tours.every(t => t.fait)) {
     S.tours.push(...preparer());
     sauve();
   }
-  $('arreter').disabled = false;
-  let echec = false;
-  const aFaire = S.tours.filter(t => !t.fait);
-  for (const t of aFaire) {
-    if (S.role !== 'solo' && !relie) { echec = true; break; }
-    const solo = S.role === 'solo', { secs, texte, precision } = lire(t);
-    const m = { cle: t.cle, numero: S.tours.indexOf(t) + 1, secs, texte, precision, bonus: t.bonus, surprise: t.surprise };
-    annoncer(m);
-    envoyer({ ...m, t: 'lire' });
-    if (solo) reveiller().catch(() => {});
-    await parler(`${t.bonus ? 'Photo bonus, deux points ! ' : ''}${texte}. ${precision}`);
-    const prise = solo ? null : arrivee(t.cle, secs + 15);
-    envoyer({ ...m, t: 'tour' });
-    await compter(secs);
-    let image;
-    if (solo) {
-      try { image = await declencher(); await garder(t.cle, image); } catch { echec = true; }
-    } else {
-      eclair();
-      const recue = await prise;
-      attentes.delete(t.cle);
-      echec = !recue;
-      image = recue.apercu && new Blob([recue.apercu], { type: 'image/jpeg' });
-    }
-    if (echec) break;
-    t.fait = true;
-    sauve();
-    const seconde = t.surprise && !solo && arrivee(t.cle + 's', 8);
-    const surprise = await revoir(image, t.surprise && solo && t.cle + 's');
-    t.seconde = surprise || !!await seconde;
-    sauve();
-    if (stop) break;
-  }
-  enSerie = false;
-  if (echec) {
-    aller('pret');
-    return avis(S.role === 'solo'
-      ? "La caméra s'est bloquée. Fermez les autres applications qui l'utilisent, puis reprenez la série."
-      : "La photo n'a pas été prise. Vérifiez le téléphone qui prend les photos, puis reprenez la série.");
-  }
-  S.tours = S.tours.filter(t => t.fait);
-  aller('points');
-  if (S.role !== 'solo') rapatrier();
+  const liste = S.tours.filter(t => !t.fait).map(t => ({ ...lire(t), cle: t.cle, numero: S.tours.indexOf(t) + 1, bonus: t.bonus, surprise: t.surprise }));
+  if (S.role === 'solo') return filmer(liste);
+  annoncer(liste[0]);
+  envoyer({ t: 'serie', serie: liste });
 }
 
 let urls = [];
@@ -685,7 +718,7 @@ $('dicter').onclick = () => dicter(!dictee);
 $('valider').onclick = () => { dicter(false); ecrire(); aller('pret'); };
 $('lancer').onclick = serie;
 $('modifier').onclick = $('retard').onclick = () => aller('joueurs');
-$('arreter').onclick = () => { stop = true; $('arreter').disabled = true; };
+$('arreter').onclick = () => { stop = $('arreter').disabled = true; if (S.role === 'jeu') ping(); };
 $('encore').onclick = () => aller('pret');
 $('agrandir').onclick = pleinEcran;
 $('diaporama').onclick = () => { pleinEcran(); diaporama(); };
@@ -711,6 +744,6 @@ $('reprendre').hidden = !enCours;
 $('rejoindre').hidden = !invite;
 $('roleCam').hidden = $('roleSolo').hidden = !!invite;
 if (enCours) $('rejoindre').textContent = 'Nouvelle partie';
-if (invite) $('pitch').textContent = "Ce téléphone annonce les consignes et compte les points. L'autre prend les photos.";
+if (invite) $('pitch').textContent = "Ce téléphone lance la partie et compte les points. L'autre annonce les consignes et prend les photos.";
 if (invite && enCours) $('rejoindre').classList.add('leger');
 cles().then(c => { $('ouvrirAlbum').hidden = !c.length; $('ouvrirAlbum').textContent = `Photos de ce téléphone (${c.length})`; });
